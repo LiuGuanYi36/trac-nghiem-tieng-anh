@@ -5,6 +5,7 @@ Thay input/print trong module bằng hàm giả lập để nhập liệu tự �
 import importlib.util
 import json
 import os
+import random
 import re
 import signal
 import subprocess
@@ -15,6 +16,7 @@ from collections import Counter
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "trac_nghiem.py")
 OUT = sys.argv[2] if len(sys.argv) > 2 else "ketqua_kiemthu.json"
 LABELS = ["A", "B", "C", "D"]
+SEED = 2026  # seed cố định: chạy lại script cho đúng các con số như trong báo cáo
 RE_CAU = re.compile(r"^Câu (\d+)/10: Nghĩa của từ '(.+)' là gì\?$")
 RE_PA = re.compile(r"^  ([ABCD])\. (.+)$")
 
@@ -98,6 +100,7 @@ def so_dong_sai(dong):
 
 
 def main():
+    random.seed(SEED)
     mod = nap_module()
     goc = list(mod.VOCABULARY)
     kq = {}
@@ -217,6 +220,59 @@ def main():
 
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(kq, f, ensure_ascii=False, indent=1)
+    in_tong_hop(kq)
+
+
+def in_tong_hop(kq):
+    """In bảng Đạt/Không đạt của 19 test case ra màn hình."""
+    td = kq["tu_dong"]
+    tong_vt = sum(td["vi_tri"].values())
+    dung8 = kq["dung_8"]
+    def thoat_em(r):
+        return r["stderr"] == "" and "Tạm biệt" in r["stdout_cuoi"]
+    def ghi_chu_loi(r):
+        return r["stderr"] or r["stdout_cuoi"]
+    tc = [
+        ("TC01", "Chọn chức năng 1", kq["menu_1"]["so_cau"] == 10, ""),
+        ("TC02", "Chọn chức năng 2", kq["menu_2"]["so_cau"] == 10, ""),
+        ("TC03", "Nhập 3 ở menu rồi nhập 1", kq["menu_sai_'3'"]["canh_bao"] == 1, ""),
+        ("TC04", "Nhập rỗng / abc / 0 ở menu",
+         all(kq[f"menu_sai_{k}"]["canh_bao"] == 1 for k in ("''", "'abc'", "'0'")), ""),
+        ("TC05", "Nhập '  2  ' (có khoảng trắng)", kq["menu_khoang_trang"]["vao_che_do_2"], ""),
+        ("TC06", "Đáp án chữ thường a-d", kq["chu_thuong"]["diem"] == 10, ""),
+        ("TC07", "Đáp án '  c  ' (có khoảng trắng)", kq["khoang_trang"]["diem"] == 10, ""),
+        ("TC08", "Đáp án E / rỗng / AB / 1 / A.",
+         all(kq[f"dap_an_sai_{k}"]["canh_bao"] == 10 and kq[f"dap_an_sai_{k}"]["so_cau"] == 10
+             for k in ("E", "rong", "AB", "so_1", "dau_cham")), ""),
+        ("TC09", "Đúng cả 10 câu", kq["dung_10"]["diem"] == 10 and kq["dung_10"]["xuat_sac"], ""),
+        ("TC10", "Sai cả 10 câu", kq["sai_10"]["diem"] == 0 and kq["sai_10"]["sai"] == 10, ""),
+        ("TC11", "Sai câu 3 và 7", dung8["diem"] == 8 and len(dung8["dong_sai"]) == 2
+         and dung8["dong_sai"][0].startswith("- Câu 3") and dung8["dong_sai"][1].startswith("- Câu 7"), ""),
+        ("TC12", "Lời chào khi kết thúc", kq["dung_10"]["ket_thuc"] == "Chương trình kết thúc. Tạm biệt!", ""),
+        ("TC13", f"{td['so_luot']} lượt: 10 từ khác nhau", td["khong_trung"] == td["so_luot"],
+         f"{td['khong_trung']}/{td['so_luot']}"),
+        ("TC14", f"{td['tong_cau']} câu: 4 phương án hợp lệ", td["cau_hop_le"] == td["tong_cau"],
+         f"{td['cau_hop_le']}/{td['tong_cau']}"),
+        ("TC15", "Vị trí đáp án đúng phân bố đều",
+         all(0.22 <= v / tong_vt <= 0.28 for v in td["vi_tri"].values()),
+         " ".join(f"{k}:{v / tong_vt:.1%}" for k, v in td["vi_tri"].items())),
+        ("TC16", "Kho còn đúng 10 từ", kq["kho_10_tu"].startswith("chạy bình thường"), ""),
+        ("TC17", "Kho còn 9 từ", kq["kho_9_tu"].startswith("không lỗi"),
+         "" if kq["kho_9_tu"].startswith("không lỗi") else kq["kho_9_tu"]),
+        ("TC18", "Bấm Ctrl+C khi đang chờ nhập", thoat_em(kq["ctrl_c"]),
+         "" if thoat_em(kq["ctrl_c"]) else ghi_chu_loi(kq["ctrl_c"])),
+        ("TC19", "Hết dữ liệu nhập (EOF)", thoat_em(kq["eof"]),
+         "" if thoat_em(kq["eof"]) else ghi_chu_loi(kq["eof"])),
+    ]
+    print("KẾT QUẢ KIỂM THỬ:", os.path.basename(SRC))
+    print("-" * 96)
+    print(f"{'ID':<6}{'Nội dung kiểm thử':<38}{'Kết quả':<13}Ghi chú")
+    print("-" * 96)
+    for ma, ten, dat, ghi in tc:
+        print(f"{ma:<6}{ten:<38}{'ĐẠT' if dat else 'KHÔNG ĐẠT':<13}{ghi[:39]}")
+    print("-" * 96)
+    so_dat = sum(1 for t in tc if t[2])
+    print(f"TỔNG KẾT: {so_dat}/{len(tc)} test case đạt")
 
 
 if __name__ == "__main__":
