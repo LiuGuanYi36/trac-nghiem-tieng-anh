@@ -26,6 +26,7 @@ src/trac_nghiem.py      Mã nguồn chương trình
 tests/kiem_thu.py       Script kiểm thử tự động (19 test case, 2.000 lượt chạy mô phỏng)
 docs/                   Báo cáo Word, slide, bảng phân công, bảng khảo sát, bảng kiểm thử, video demo
 docs/luu-do/            Lưu đồ thuật toán, sơ đồ cấu trúc và sơ đồ use case (PNG 300 dpi)
+docs/minh-chung-kiem-thu/  Ảnh chụp terminal minh chứng kiểm thử (Phụ lục D của báo cáo)
 ```
 
 ## Kiểm thử
@@ -37,7 +38,8 @@ python kiem_thu.py
 
 Script nạp file chương trình, thay `input`/`print` bằng hàm giả lập để tự trả lời và ghi kết quả ra `ketqua_kiemthu.json`.
 Kết quả vòng 2 (sau khi sửa mã nguồn): **19/19 test case đạt**; 2.000 lượt chạy đều có 10 từ khác nhau và 4 phương án hợp lệ.
-Chi tiết ở `docs/Bang kiem thu cac tinh nang.xlsx`.
+Script dùng seed cố định (`SEED = 2026`) nên chạy lại cho đúng các con số trong báo cáo, và in bảng Đạt/Không đạt của 19 test case ra màn hình.
+Chi tiết ở `docs/Bang kiem thu cac tinh nang.xlsx`; ảnh minh chứng ở `docs/minh-chung-kiem-thu/`.
 
 ## Thành viên
 
